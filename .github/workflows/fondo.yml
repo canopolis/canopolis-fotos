@@ -17,7 +17,7 @@ jobs:
       - name: Memoria extra
         run: sudo fallocate -l 10G /mnt/swap2 && sudo chmod 600 /mnt/swap2 && sudo mkswap /mnt/swap2 >/dev/null && sudo swapon /mnt/swap2
       - name: Instalar
-        run: pip install -q onnxruntime numpy pillow cryptography requests
+        run: pip install -q onnxruntime numpy pillow pillow-heif cryptography requests
       - name: Modelo guardado
         id: cache
         uses: actions/cache@v4

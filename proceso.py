@@ -22,11 +22,17 @@ def abrir1(iv, c):
     u = padding.PKCS7(128).unpadder()
     return u.update(p) + u.finalize()
 
-def abrir(d):
-    try:
-        return abrir1(d[:16], d[16:])
-    except Exception:
-        return abrir1(d[16:32], d[32:])
+def abrir_imagen(d):
+    # 2026-12-11: prueba las dos formas de candado y se queda con la que da una imagen de verdad
+    # (antes, si la primera "abria" por casualidad, la foto salia danada y el trabajo fallaba).
+    for iv, c in ((d[:16], d[16:]), (d[16:32], d[32:])):
+        try:
+            b = abrir1(iv, c)
+            im = Image.open(io.BytesIO(b)); im.load()
+            return im
+        except Exception:
+            pass
+    return None
 
 def cerrar(d):
     iv = os.urandom(16)
@@ -48,7 +54,14 @@ payload = re.sub(r"[^A-Za-z0-9+/=]", "", payload)
 payload = payload.rstrip("=")
 payload += "=" * (-len(payload) % 4)
 datos = base64.b64decode(payload)
-img = ImageOps.exif_transpose(Image.open(io.BytesIO(abrir(datos)))).convert("RGB")
+try:
+    import pillow_heif; pillow_heif.register_heif_opener()  # fotos HEIC de iPhone
+except Exception:
+    pass
+im = abrir_imagen(datos)
+if im is None:
+    sys.exit("la foto no es una imagen que se pueda leer")
+img = ImageOps.exif_transpose(im).convert("RGB")
 
 so = ort.SessionOptions(); so.enable_cpu_mem_arena = False; so.enable_mem_pattern = False
 s = ort.InferenceSession("m.onnx", so, providers=["CPUExecutionProvider"])
