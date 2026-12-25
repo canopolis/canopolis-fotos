@@ -63,6 +63,35 @@ if im is None:
     sys.exit("la foto no es una imagen que se pueda leer")
 img = ImageOps.exif_transpose(im).convert("RGB")
 
+# 2026-12-25 (NUEVO333, aprobado por Arturo): endereza la foto antes de quitar el fondo si esta claramente de lado o de cabeza.
+# Mira la foto en sus 4 giros y de 2 formas; solo la gira si la seguridad promedio llega a 0.85. Si duda o algo falla, queda como llego.
+def enderezar(img):
+    s = ort.InferenceSession("orientacion.onnx", providers=["CPUExecutionProvider"])
+    ent = s.get_inputs()[0].name; T = 384
+    med = np.array([0.485, 0.456, 0.406], np.float32); des = np.array([0.229, 0.224, 0.225], np.float32)
+    chica = img.copy(); chica.thumbnail((1000, 1000))
+    giros = [None, Image.ROTATE_90, Image.ROTATE_180, Image.ROTATE_270]
+    q = np.zeros(4)
+    for k, g in enumerate(giros):
+        f = chica if g is None else chica.transpose(g)
+        for v in (f.resize((T + 32, T + 32), Image.BILINEAR).crop((16, 16, 16 + T, 16 + T)),
+                  ImageOps.pad(f, (T, T), Image.BILINEAR, color=(124, 116, 104))):
+            x = ((np.asarray(v, np.float32) / 255 - med) / des).transpose(2, 0, 1)[None]
+            z = s.run(None, {ent: x})[0][0]
+            p = np.exp(z - z.max()); p /= p.sum()
+            for c in range(4):
+                q[(c - k) % 4] += p[c] / 8
+    c = int(q.argmax())
+    if c and q[c] >= 0.85:
+        return img.transpose([None, Image.ROTATE_270, Image.ROTATE_180, Image.ROTATE_90][c]), [0, 90, 180, 270][c]
+    return img, 0
+
+try:
+    img, giro = enderezar(img)
+    print("giro", giro)
+except Exception as e:
+    print("sin revisar la posicion:", type(e).__name__)
+
 so = ort.SessionOptions(); so.enable_cpu_mem_arena = False; so.enable_mem_pattern = False
 s = ort.InferenceSession("m.onnx", so, providers=["CPUExecutionProvider"])
 x = np.asarray(img.resize((1024, 1024), Image.LANCZOS), dtype=np.float32) / 255.0

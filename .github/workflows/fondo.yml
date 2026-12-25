@@ -27,6 +27,19 @@ jobs:
       - name: Bajar BiRefNet completo
         if: steps.cache.outputs.cache-hit != 'true'
         run: curl -sfL -o m.onnx https://github.com/danielgatis/rembg/releases/download/v0.0.0/BiRefNet-general-epoch_244.onnx
+      - name: Detector de posicion guardado
+        id: pos
+        uses: actions/cache@v4
+        with:
+          path: orientacion.onnx
+          key: orientacion-v2-0.9882
+      - name: Bajar detector de posicion (licencia MIT)
+        if: steps.pos.outputs.cache-hit != 'true'
+        continue-on-error: true
+        run: |
+          curl -sfL --max-time 90 -o o.tmp https://huggingface.co/DuarteBarbosa/deep-image-orientation-detection/resolve/main/orientation_model_v2_0.9882.onnx
+          echo "cffe911c1dff47fbfbbd90110aaab9c07134645c460d35b3ae8832079bea91ba  o.tmp" | sha256sum -c --quiet
+          mv o.tmp orientacion.onnx
       - name: Quitar fondo
         env:
           JOB: ${{ inputs.job }}
