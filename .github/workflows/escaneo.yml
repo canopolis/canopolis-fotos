@@ -1,0 +1,19 @@
+name: escaneo
+on:
+  push:
+    branches: [prueba-orientacion]
+jobs:
+  e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix: {sh: [0,1,2,3,4,5,6,7]}
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q onnxruntime numpy pillow requests
+      - run: |
+          curl -sfL -o orientacion.onnx https://huggingface.co/DuarteBarbosa/deep-image-orientation-detection/resolve/main/orientation_model_v2_0.9882.onnx
+          echo "cffe911c1dff47fbfbbd90110aaab9c07134645c460d35b3ae8832079bea91ba  orientacion.onnx" | sha256sum -c
+      - env: {LLAVE: "${{ secrets.LLAVE }}", SH: "${{ matrix.sh }}"}
+        run: python escaneo.py
