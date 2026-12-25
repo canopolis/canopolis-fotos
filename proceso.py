@@ -86,6 +86,7 @@ def enderezar(img):
         return img.transpose([None, Image.ROTATE_270, Image.ROTATE_180, Image.ROTATE_90][c]), [0, 90, 180, 270][c]
     return img, 0
 
+giro = 0
 try:
     img, giro = enderezar(img)
     print("giro", giro)
@@ -116,6 +117,7 @@ b = io.BytesIO(); out.save(b, "PNG", optimize=True)
 foto = base64.b64encode(cerrar(b.getvalue())).decode()
 ts = str(int(time.time()))
 h = hashlib.sha256(foto.encode()).hexdigest().upper()
-r = requests.post(SITIO + "recibir.cfm", data={"job": job, "ts": ts, "foto": foto, "firma": firma(f"recibir|{job}|{ts}|{h}")}, timeout=120)
+r = requests.post(SITIO + "recibir.cfm", data={"job": job, "ts": ts, "foto": foto, "firma": firma(f"recibir|{job}|{ts}|{h}"),
+    "giro": str(giro), "firmag": firma(f"giro|{job}|{ts}|{giro}")}, timeout=120)
 print("listo" if r.status_code == 200 else f"el sitio respondio {r.status_code}")
 sys.exit(0 if r.status_code == 200 else 1)
