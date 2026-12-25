@@ -61,6 +61,8 @@ except Exception:
 im = abrir_imagen(datos)
 if im is None:
     sys.exit("la foto no es una imagen que se pueda leer")
+# 2026-12-25 (NUEVO337, aprobado por Arturo): si la foto llego en HEIC, WEBP u otro formato, se devuelve tambien en JPG para el sitio
+convertir = (im.format or "") not in ("JPEG", "MPO", "PNG", "GIF")
 img = ImageOps.exif_transpose(im).convert("RGB")
 
 # 2026-12-25 (NUEVO333, aprobado por Arturo): endereza la foto antes de quitar el fondo si esta claramente de lado o de cabeza.
@@ -93,6 +95,17 @@ try:
 except Exception as e:
     print("sin revisar la posicion:", type(e).__name__)
 
+jpg = ""
+if convertir:
+    try:
+        g = img.copy(); g.thumbnail((2400, 2400), Image.LANCZOS)
+        bj = io.BytesIO(); g.save(bj, "JPEG", quality=92, optimize=True)
+        jpg = base64.b64encode(cerrar(bj.getvalue())).decode()
+        giro = 0  # el JPG ya va derecho
+        print("convertida a jpg")
+    except Exception as e:
+        print("sin convertir:", type(e).__name__)
+
 so = ort.SessionOptions(); so.enable_cpu_mem_arena = False; so.enable_mem_pattern = False
 s = ort.InferenceSession("m.onnx", so, providers=["CPUExecutionProvider"])
 x = np.asarray(img.resize((1024, 1024), Image.LANCZOS), dtype=np.float32) / 255.0
@@ -117,7 +130,11 @@ b = io.BytesIO(); out.save(b, "PNG", optimize=True)
 foto = base64.b64encode(cerrar(b.getvalue())).decode()
 ts = str(int(time.time()))
 h = hashlib.sha256(foto.encode()).hexdigest().upper()
-r = requests.post(SITIO + "recibir.cfm", data={"job": job, "ts": ts, "foto": foto, "firma": firma(f"recibir|{job}|{ts}|{h}"),
+extra = {}
+if jpg:
+    hj = hashlib.sha256(jpg.encode()).hexdigest().upper()
+    extra = {"jpg": jpg, "firmaj": firma(f"jpg|{job}|{ts}|{hj}")}
+r = requests.post(SITIO + "recibir.cfm", data={**extra, "job": job, "ts": ts, "foto": foto, "firma": firma(f"recibir|{job}|{ts}|{h}"),
     "giro": str(giro), "firmag": firma(f"giro|{job}|{ts}|{giro}")}, timeout=120)
 print("listo" if r.status_code == 200 else f"el sitio respondio {r.status_code}")
 sys.exit(0 if r.status_code == 200 else 1)
